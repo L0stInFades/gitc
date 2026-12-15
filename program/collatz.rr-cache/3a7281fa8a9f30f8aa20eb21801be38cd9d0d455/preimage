@@ -1,0 +1,16 @@
+<<<<<<<
+# BEGIN ALICE
+a
+-
+b
+# END ALICE
+=======
+# BEGIN BOB
+a
+-
+b
+# END BOB
+>>>>>>>
+-
+c
+-

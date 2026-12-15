@@ -1,0 +1,196 @@
+\section{The Sprint Machine}
+\label{sec:machine}
+
+\subsection{Cast}
+
+The machine's entire memory is a file called \code{backlog}. It holds a
+sequence of \emph{records}. A record is one line of text (a \emph{symbol})
+followed by a separator line containing a single hyphen. The file is, in
+other words, double-spaced, as many venues still require. The staff are as
+follows.
+
+\begin{description}[leftmargin=1.3em,itemsep=2pt]
+\item[Alice and Bob,] developers. Each sprint, each of them \emph{claims} the
+  top of the backlog by fencing off its first three lines with a comment
+  bearing their own name. Neither reads the three lines.
+\item[The Scrum Master.] At the end of each sprint the Scrum Master moves
+  the first record of the backlog to the bottom, to keep things fresh. The
+  Scrum Master has not read it either.
+\item[The Tech Lead.] The only person who reads the backlog. Consulted when,
+  and only when, git meets a conflict it has never seen before. Absent in
+  production.
+\end{description}
+
+\noindent Listing~\ref{lst:sprint} is the complete machine. It is the
+script we ran; nothing has been elided.
+
+\begin{figure}[t]
+\lstinputlisting[language=sh,basicstyle=\ttfamily\fontsize{7.7pt}{9.4pt}\selectfont,
+  caption={The sprint machine (\code{sprint.sh}, verbatim). Nothing here
+  depends on the contents of \code{backlog} except \code{git merge}.},
+  label=lst:sprint,captionpos=b]{../machine/sprint.sh}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\begin{SaveVerbatim}{pa}
+a
+-
+a
+-
+a
+-
+\end{SaveVerbatim}
+\begin{SaveVerbatim}{pb}
+\textcolor{ours}{# BEGIN ALICE}
+a
+-
+a
+\textcolor{ours}{# END ALICE}
+-
+a
+-
+\end{SaveVerbatim}
+\begin{SaveVerbatim}{pc}
+\textcolor{theirs}{# BEGIN BOB}
+a
+-
+a
+\textcolor{theirs}{# END BOB}
+-
+a
+-
+\end{SaveVerbatim}
+\begin{SaveVerbatim}{pd}
+\textcolor{mark}{<<<<<<< HEAD}
+\textcolor{ours}{# BEGIN ALICE}
+a
+-
+a
+\textcolor{ours}{# END ALICE}
+\textcolor{mark}{=======}
+\textcolor{theirs}{# BEGIN BOB}
+a
+-
+a
+\textcolor{theirs}{# END BOB}
+\textcolor{mark}{>>>>>>> bob}
+-
+a
+-
+\end{SaveVerbatim}
+\begin{SaveVerbatim}{pe}
+b
+-
+TODO c
+-
+a
+-
+\end{SaveVerbatim}
+\begin{SaveVerbatim}{pf}
+TODO c
+-
+a
+-
+b
+-
+\end{SaveVerbatim}
+\begin{tabular}{@{}l@{\hspace{2.3em}}l@{\hspace{2.3em}}l@{\hspace{2.3em}}l@{\hspace{2.3em}}l@{\hspace{2.3em}}l@{}}
+\BUseVerbatim[baseline=t]{pa} &
+\BUseVerbatim[baseline=t]{pb} &
+\BUseVerbatim[baseline=t]{pc} &
+\BUseVerbatim[baseline=t]{pd} &
+\BUseVerbatim[baseline=t]{pe} &
+\BUseVerbatim[baseline=t]{pf} \\[4pt]
+\small (a) \code{main} &
+\small (b) Alice's commit &
+\small (c) Bob's commit &
+\small (d) \code{git merge bob} &
+\small (e) after rerere &
+\small (f) after the Scrum Master
+\end{tabular}
+\caption{One sprint, on the backlog \code{aaa}. Alice and Bob each fence
+the first three lines (b, c). Both inserted a line at the top and a line
+after line~3, so git reports two conflicts; they are three lines apart, so
+by the three-line rule git fuses them and swallows the two symbols between
+(d). Rerere recognises the conflict and replaces it (e). The Scrum Master
+rotates (f).}
+\label{fig:sprint}
+\end{figure*}
+
+\subsection{Anatomy of a Sprint}
+
+Figure~\ref{fig:sprint} follows one sprint. Alice's and Bob's edits are
+insertions only, at fixed line numbers: one line before line~1 and one after
+line~3. Both inserted different text at the same two places, so by M2 git
+finds two conflicts. Between them lie exactly three unchanged lines: the
+first symbol $x$, a separator, and the second symbol $y$. By M3 the two
+conflicts are fused and those three lines are pulled inside the markers
+(Figure~\ref{fig:sprint}d).
+
+This is the only point at which anyone reads the backlog, and the reader is
+git. By R1 the conflict ID is a hash of
+\[
+\begin{array}{@{}l@{}}
+\{\ \code{BEGIN ALICE},\,x,\,\sep,\,y,\,\code{END ALICE};\\
+\phantom{\{}\ \code{BEGIN BOB},\,x,\,\sep,\,y,\,\code{END BOB}\ \},
+\end{array}
+\]
+which is a function of the pair $(x,y)$ and of nothing else. If rerere has a
+resolution on file for that ID it replays it (R3), replacing everything
+between the markers with whatever was put there the first time.
+
+The replay is a merge, so by M2 it succeeds only if the line just below the
+conflict is the same as when the resolution was recorded. It always is: it is
+the separator after $y$. That is the sole purpose of the double spacing.
+Nothing lies above the conflict, which is at the top of the file. The rest of
+the backlog, however long and however different from last time, passes
+through untouched.
+
+Finally the Scrum Master moves the first record to the end, and the next
+sprint begins. If rerere has \emph{no} resolution on file, the merge stays
+conflicted, nobody on staff is able to help, and the machine halts.
+
+\subsection{The Abstract Machine}
+
+Stripped of personnel, the machine is this.
+
+\begin{definition}
+Let $\Gamma$ be a finite set of symbols. A \emph{program} is a partial
+function $g:\Gamma\times\Gamma\rightharpoonup\Gamma^{+}$. A
+\emph{backlog} is a word over $\Gamma$. If the backlog is $x\,y\,r$ and
+$g(x,y)=u_1u_2\cdots u_k$, one \emph{sprint} yields
+\[
+x\,y\,r\ \longmapsto\ u_2\cdots u_k\ r\ u_1 .
+\]
+If the backlog has fewer than two symbols, or $g(x,y)$ is undefined, the
+machine \emph{halts}.
+\end{definition}
+
+The program $g$ is the contents of \code{.git/rr-cache}: one remembered
+resolution per pair $(x,y)$. The first symbol of each resolution is the one
+the Scrum Master will carry to the back; the others stay at the front. So the
+machine can push any amount at the front but enqueues exactly one symbol per
+sprint, a restriction \S\ref{sec:theory} works around with to-do items.
+Table~\ref{tab:arch} relates the design to more conventional architectures.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Conventional computer & Sprint machine \\
+\midrule
+Memory            & \code{backlog} \\
+Program           & \code{.git/rr-cache} \\
+Instruction fetch & Alice and Bob disagreeing \\
+Execute           & \code{git merge} \\
+Clock             & Scrum Master \\
+Programmer        & Tech Lead \\
+Trap              & unresolved conflict \\
+Execution trace   & \code{git log} \\
+Idle state        & none \\
+\bottomrule
+\end{tabular}
+\caption{Architecture.}
+\label{tab:arch}
+\end{table}

@@ -1,0 +1,147 @@
+\section{Introduction}
+
+Every working programmer has received the following message.
+
+\begin{Verbatim}
+CONFLICT (content): Merge conflict in main.c
+Automatic merge failed; fix conflicts and then
+commit the result.
+\end{Verbatim}
+
+\noindent The conventional reading is that something has gone wrong. A
+generation of research and practice---conflict-free replicated data
+types~\cite{crdt}, trunk-based development, asking Bob not to reformat the
+file---aims to make the message appear less often.
+
+This paper takes the opposite position. A merge conflict is the one moment
+at which a version-control system looks at the contents of two files and
+\emph{decides} something. That is a conditional branch. A system that could be
+made to conflict repeatedly, in a controlled way, and that could remember what
+it did about each conflict the last time, would be a computer.
+
+Git can do both. Producing conflicts is easy: assign two people to one file.
+Remembering is the job of \code{git rerere} (``reuse recorded
+resolution'')~\cite{rerere}, which records how each conflict was resolved and,
+on meeting the same conflict again, resolves it the same way without asking.
+The manual presents this as a convenience for maintainers of long-lived
+branches. We present it as a content-addressed lookup table from conflicts to
+text, attached to an unbounded store, and we ask the obvious question.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item A warm-up: three-way merge of a one-line file is a majority gate with
+  one inverted input, hence functionally complete (\S\ref{sec:gate}). It is
+  also conflict-free, and therefore of no further interest to us.
+\item The \emph{sprint machine} (\S\ref{sec:machine}): two developers and a
+  Scrum Master, none of whom read the file they edit, plus git. Every step of
+  the computation is a merge conflict.
+\item A proof that the sprint machine is Turing-complete, and the resulting
+  undecidability of standup (\S\ref{sec:theory}).
+\item A programming methodology, in which programs are written by resolving
+  conflicts and stored in \code{.git/rr-cache} (\S\ref{sec:programming}).
+\item An evaluation on the Collatz problem: \TotalConflicts{} conflicts,
+  \TotalCommits{} commits, every intermediate state checked against a
+  reference implementation (\S\ref{sec:eval}).
+\item Three natural designs that do \emph{not} work, each for a reason buried
+  in git's diff machinery (\S\ref{sec:failures}).
+\end{itemize}
+
+We use no hooks, aliases, attributes, filters, custom merge drivers or
+submodules, any of which would make the result trivial and the paper shorter.
+Unlike much empirical work, none of our results are cherry-picked. They are
+all merged.
+
+\section{Background}
+\label{sec:background}
+
+We need six facts about git. All six are real, and we checked each against
+git~\GitVersion{} and against the source.
+
+\paragraph{Three-way merge.} To merge two versions \emph{ours} and
+\emph{theirs}, git finds their common ancestor \emph{base} and compares each
+with it, line by line~\cite{diff3}.
+\begin{description}[leftmargin=1.3em,itemsep=2pt]
+\item[M1.] A region changed by one side only takes that side's text. A region
+  changed identically by both is taken once.
+\item[M2.] Regions changed differently by both sides are a \emph{conflict}.
+  Two changes that merely touch, with no unchanged line between them, count
+  as changing the same region.
+\item[M3.] \emph{The three-line rule.} Before writing the result, git
+  ``simplifies'' it: two conflicts separated by at most three unchanged lines
+  are fused into one, and the lines between them are swallowed into both
+  sides.\footnote{\code{xdl\_simplify\_non\_conflicts} in
+  \code{xdiff/xmerge.c}. The comment above it says ``less than 3'' lines; the
+  condition is \code{end - begin > 3}, which is at most three. Our computer
+  runs in the gap between the comment and the code: it needs exactly three.}
+\end{description}
+
+\paragraph{Rerere.} With \code{rerere.enabled} set, git keeps a directory
+\code{.git/rr-cache}.
+\begin{description}[leftmargin=1.3em,itemsep=2pt]
+\item[R1.] When a file conflicts, git hashes the text inside its conflict
+  markers, having removed the branch labels and sorted the two sides. The
+  hash is the \emph{conflict ID}. The conflicted file is saved under that ID
+  as the \emph{preimage}.
+\item[R2.] When the user commits a resolution, the resolved file is saved as
+  the \emph{postimage}.
+\item[R3.] When a later conflict has a known ID, git replays the resolution
+  with a second three-way merge: base \emph{preimage}, ours \emph{the file as
+  it now stands}, theirs \emph{postimage}. If that merge is clean, the
+  conflict is over, and with \code{rerere.autoupdate} the result is staged.
+\end{description}
+
+Two consequences matter. By R1 the ID depends only on what is \emph{inside}
+the markers: not on the rest of the file, not on its name, and not on who is
+fighting. By R3 a remembered resolution can be transplanted into a different
+file, but the transplant is itself a merge and is subject to M2: it is
+rejected unless the line next to the conflict is the same as it was last
+time.
+
+\section{Warm-up: Computing Without Conflicts}
+\label{sec:gate}
+
+Consider a file consisting of one line, holding a bit. Write
+$\mrg(b,o,t)$ for the result of merging \emph{ours}~$o$ and
+\emph{theirs}~$t$ with base~$b$.
+
+\begin{lemma}\label{lem:maj}
+For bits $b,o,t$, \ $\mrg(b,o,t)=\maj(\lnot b,\,o,\,t)$.
+\end{lemma}
+\begin{proof}
+By M1, if $o=b$ the result is $t$, and if $t=b$ it is $o$. Otherwise both
+differ from $b$, so $o=t=\lnot b$ and the result is $\lnot b$. In each case
+this is the majority of $\lnot b$, $o$ and $t$.
+\end{proof}
+
+\begin{corollary}
+$\mrg(0,x,y)=x\lor y$, \ $\mrg(1,x,y)=x\land y$, and
+$\mrg(x,0,1)=\lnot x$.
+\end{corollary}
+
+So one line of text under three-way merge is a functionally complete gate.
+Disjunction is two people each adding something; conjunction is two people
+each removing something; and negation is what happens when both descendants
+of a commit reject it. We confirmed the truth table with
+\code{git merge-file} (Table~\ref{tab:gate}).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}cc@{\qquad}ccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{base} \\
+ours & theirs & \code{0} & \code{1} & \code{2} \\
+\midrule
+\input{gen/gate}
+\end{tabular}
+\caption{Three-way merge of a one-line file, as computed by
+\code{git merge-file}. \textcolor{mark}{$\bot$} is a conflict. The first four
+rows of columns \code{0} and \code{1} are Lemma~\ref{lem:maj}: OR and AND.}
+\label{tab:gate}
+\end{table}
+
+Unfortunately the Boolean fragment never conflicts. With only two values, two
+sides that both disagree with the base must agree with each other. A conflict
+needs a third opinion (Table~\ref{tab:gate}, value \code{2}). Moreover a
+circuit of merges is finite and acyclic, so it computes nothing that a table
+could not. It is, in the technical sense, a conflict-free replicated data
+type~\cite{crdt}, and we leave it to that community.

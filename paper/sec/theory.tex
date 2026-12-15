@@ -1,0 +1,131 @@
+\section{Universality}
+\label{sec:theory}
+
+A \emph{2-tag system}~\cite{post} is a finite alphabet $\Sigma$ with a
+production $P(s)\in\Sigma^{*}$ for each symbol $s$. A step takes a word
+$x\,y\,r$, deletes its first two symbols, and appends $P(x)$, giving
+$r\,P(x)$. It halts when the word is shorter than two symbols, or when $x$
+has no production. Cocke and Minsky showed that 2-tag systems can simulate
+Turing machines~\cite{cockeminsky}. Every production in their construction
+has between one and four symbols; in particular, none is empty.
+
+\begin{theorem}\label{thm:sim}
+For every 2-tag system $T=(\Sigma,P)$ with no empty production there is a
+program $g_T$ such that the sprint machine, started on a word $w$, visits
+in order every word that $T$ visits, and halts when and where $T$ does. A
+step of $T$ that appends $P(x)$ takes $|P(x)|$ sprints.
+\end{theorem}
+
+\begin{proof}
+Let $S$ be the set of non-empty proper suffixes of productions, and let
+$\Gamma=\Sigma\cup\{\,\todo{v} : v\in S\,\}$. For a non-empty word
+$v=v_1v'$ write $\langle v\rangle$ for $v_1$ if $v'$ is empty and for
+$v_1\ \todo{v'}$ otherwise. Define, for $x,y\in\Sigma$ and $v\in S$,
+\begin{align*}
+g_T(x,\,y) &= \langle P(x)\rangle, \\
+g_T(\todo{v},\,y) &= \langle v\rangle\ y .
+\end{align*}
+Let $P(x)=p_1\cdots p_k$. From $x\,y\,r$ the first rule gives
+$\todo{p_2\cdots p_k}\ r\ p_1$: both $x$ and $y$ are gone, $p_1$ has been
+enqueued, and the remainder of the production waits at the front as a to-do
+item. Each later sprint applies the second rule, which enqueues the next
+$p_i$, shortens the to-do item, and puts back the symbol $y$ that happened to
+be standing behind it. After $k$ sprints the to-do item is exhausted and the
+backlog is $r\,p_1\cdots p_k$, which is one step of $T$. While a to-do item
+exists the backlog has at least two symbols, so the machine cannot halt
+mid-step; between steps it halts under the same conditions as $T$.
+\end{proof}
+
+The program has $|\Sigma|^2+|S|\,|\Sigma|$ entries.
+
+\begin{corollary}
+Git merge conflicts are Turing-complete.
+\end{corollary}
+
+We should say exactly what is being claimed. The three members of staff
+execute fixed, content-independent edits; their entire knowledge of computer
+science is the numbers 2, 3 and~4 (Listing~\ref{lst:sprint}). The Tech Lead
+does not appear. The backlog is unbounded in the usual sense that someone
+will have to buy a larger disk. Everything else is git: detecting the
+collision, deciding which symbols it concerns, recalling what was done last
+time, and splicing that into a file it has never seen.
+
+\begin{corollary}[Undecidability of standup]
+There is no algorithm that, given a repository and its \code{rr-cache},
+decides whether the team will ever again require a human being.
+\end{corollary}
+\begin{proof}
+The team requires a human exactly when the machine halts.
+\end{proof}
+
+\noindent In particular it is undecidable whether Alice and Bob will ever
+stop fighting, although in every instance we have examined the answer was
+available by inspection.
+
+\section{Programming}
+\label{sec:programming}
+
+A program is a set of remembered resolutions, and the only way to make git
+remember a resolution is to resolve a conflict. Programs are therefore
+written by running the machine with the Tech Lead in the room. Whenever git
+meets an unfamiliar conflict, the Tech Lead reads the two symbols inside it,
+replaces the conflict with the right-hand side of the rule, and commits.
+Git records the lesson (R2). The Tech Lead is never asked about that
+conflict again.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}r@{\ \ }l@{\qquad}l@{\qquad}l@{}}
+\toprule
+ & \multicolumn{2}{@{}l}{conflict contains} & resolved to \\
+ & $x$ & $y$ & \\
+\midrule
+\input{gen/program}
+\end{tabular}
+\caption{The Collatz program, in the order the Tech Lead was asked. These
+\NProg{} resolutions were the only human input.}
+\label{tab:program}
+\end{table}
+
+As a test program we use De~Mol's 2-tag system for the Collatz
+function~\cite{demol}:
+\[
+\code{a}\to\code{bc},\qquad \code{b}\to\code{a},\qquad
+\code{c}\to\code{aaa}.
+\]
+Started on $\code{a}^n$, it reaches $\code{a}^{n/2}$ if $n$ is even and
+$\code{a}^{(3n+1)/2}$ if $n$ is odd, and it halts if it ever reaches the
+single symbol \code{a}. Whether it always does is the Collatz
+conjecture~\cite{lagarias}.
+
+We trained on a single input, $n=3$. The run took \TrainSprints{} sprints,
+during which the Tech Lead was consulted \NProg{} times
+(Table~\ref{tab:program}); the other \TrainReplayed{} conflicts were handled
+by git alone, using lessons learned earlier in the same run. The resulting
+program occupies \ProgBytes{} bytes. Theorem~\ref{thm:sim} allows
+$3^2+3\cdot 3=18$ entries; the remaining six concern pairs that the Collatz
+system never produces.
+
+In the vocabulary of machine learning, this is supervised learning with
+\NProg{} training examples and zero parameters. The model attains perfect
+accuracy on its training set and, as \S\ref{sec:eval} shows, generalises to
+inputs it has never seen. Confronted with an input outside its training
+distribution it stops and asks a human, a behaviour we have been unable to
+obtain from larger models.
+
+Three properties of the format deserve mention.
+
+\emph{Programs are not source-controlled.} The \code{rr-cache} directory is
+local. It is not transferred by \code{clone}, \code{fetch} or \code{push}. A
+colleague who clones the repository receives the complete execution history
+and none of the program.
+
+\emph{Programs expire.} By default \code{git gc} deletes any resolution that
+has not been used for 60 days (\code{gc.rerereResolved}). A program that is
+not run for two months is forgotten, one instruction at a time, starting with
+the rarest. We believe this is the first execution model in which bit rot is
+implemented by the runtime rather than left to chance.
+
+\emph{Programs are anonymous.} By R1 the conflict ID ignores branch labels
+and the order of the sides. A program taught by watching Alice fight Bob runs
+equally well when Bob fights Alice.

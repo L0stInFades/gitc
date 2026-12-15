@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# LaTeX build products (paper/gitc.pdf itself is kept)
+paper/build.log
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz

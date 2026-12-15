@@ -1,0 +1,12 @@
+a	a	b ; TODO c
+TODO c	a	c ; a
+a	b	b ; TODO c
+TODO c	c	c ; c
+c	b	a ; TODO aa
+TODO aa	c	a ; TODO a ; c
+TODO a	c	a ; c
+c	a	a ; TODO aa
+TODO aa	a	a ; TODO a ; a
+TODO a	a	a ; a
+TODO c	b	c ; b
+b	c	a

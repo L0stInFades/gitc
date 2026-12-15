@@ -1,0 +1,116 @@
+% Conflict-Driven Development -- a SIGBOVIK submission.
+% Build: latexmk -pdf gitc.tex   (numbers in gen/ come from ../experiments/mkpaper.py)
+%
+% NOTE TO THE HUMAN AUTHOR: the byline below is Alice and Bob, in conflict.
+% Put your own name in \realauthor if you want credit (or blame).
+\documentclass[10pt,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.8in,columnsep=0.3in]{geometry}
+\usepackage{amsthm}
+\usepackage{libertine}
+\usepackage[libertine]{newtxmath}
+\usepackage[varqu,scaled=0.92]{zi4}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{listings}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\realauthor}{} % <- your name here
+
+\definecolor{ours}{HTML}{1B6E3C}
+\definecolor{theirs}{HTML}{1F4E9C}
+\definecolor{mark}{HTML}{B3261E}
+\definecolor{dim}{HTML}{6B6B6B}
+\definecolor{rule}{HTML}{C9C9C9}
+
+% Conflict markers that survive T1 ligatures (<< and >> would become guillemets).
+\newcommand{\rep}[1]{#1\kern0pt#1\kern0pt#1\kern0pt#1\kern0pt#1\kern0pt#1\kern0pt#1}
+\newcommand{\mkL}[1]{{\ttfamily\color{mark}\rep{<} #1}}
+\newcommand{\mkM}{{\ttfamily\color{mark}\rep{=}}}
+\newcommand{\mkR}[1]{{\ttfamily\color{mark}\rep{>} #1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\sep}{\code{-}}
+\newcommand{\todo}[1]{\texttt{TODO}\,#1} % math mode: argument is a word variable
+\newcommand{\maj}{\mathrm{MAJ}}
+\newcommand{\mrg}{\mathrm{merge}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
+  showstringspaces=false,commentstyle=\color{dim},upquote=true,
+  xleftmargin=1.2em,numbers=left,numberstyle=\tiny\color{dim},numbersep=5pt,
+  literate={<<<<<<<}{{\textcolor{mark}{\rep{<}}}}7 {>>>>>>>}{{\textcolor{mark}{\rep{>}}}}7}
+\fvset{fontsize=\footnotesize,commandchars=\\\{\}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=1pt,topsep=3pt,leftmargin=1.3em}
+\input{gen/numbers}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{flushleft}
+\mkL{HEAD}\\[2pt]
+{\LARGE\bfseries Conflict-Driven Development:\\[1pt] General-Purpose Computing with Git Merge Conflicts\par}\vspace{3pt}
+\mkM\\[2pt]
+{\LARGE\bfseries Two Developers and a Scrum Master Are Turing-Complete\par}\vspace{3pt}
+\mkR{reviewer-2}\\[12pt]
+\begin{minipage}[t]{0.47\textwidth}
+\mkL{HEAD}\\
+{\large Alice \quad Bob}\\
+\mkM\\
+{\large Bob \quad Alice}\\
+\mkR{bob}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.47\textwidth}\raggedleft\itshape
+Department of Unrelated Histories\\
+Institute for Advanced Standup\\[2pt]
+\upshape\small\realauthor
+\end{minipage}
+\end{flushleft}
+\vspace{6pt}
+\hrule height 0.4pt
+\vspace{8pt}
+\begin{quote}\small
+\textbf{Abstract.}
+Merge conflicts are generally regarded as a defect of collaborative software
+development. We show that they are a model of computation. We build a
+general-purpose computer whose memory is one text file, whose clock is a
+Scrum Master, and whose only data-dependent operation is \code{git merge}
+failing. Two developers who never read the file each fence off its first three
+lines. The resulting conflict is resolved by \code{git rerere}, git's facility
+for remembering how you resolved a conflict last time, which we repurpose as a
+transition table. We prove that the arrangement simulates every 2-tag system
+and is therefore Turing-complete, from which it follows that it is undecidable
+whether a given team will ever again need to think. We program the machine by
+resolving \NProg{} conflicts by hand, and evaluate it on the Collatz
+conjecture, which it confirms for every $n \le \MaxN$ in \TotalConflicts{}
+merge conflicts and zero clean merges, at \CPS{} conflicts per second. No
+hooks, aliases, filters or merge drivers are used. All conflicts are organic.
+\end{quote}
+\vspace{10pt}
+}]
+
+\input{sec/intro}
+\input{sec/machine}
+\input{sec/theory}
+\input{sec/eval}
+\input{sec/discussion}
+\input{sec/bib}
+
+\end{document}

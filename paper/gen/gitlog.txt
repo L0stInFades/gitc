@@ -1,0 +1,13 @@
+* 9490070 scrum: rotate backlog
+*   b911c29 Merge branch 'bob'
+|\
+| * fe3d188 BOB: claim top of backlog
+* | a537abb ALICE: claim top of backlog
+|/
+* fa25601 scrum: rotate backlog
+*   b757076 Merge branch 'bob'
+|\
+| * a3a8448 BOB: claim top of backlog
+* | 0a6be90 ALICE: claim top of backlog
+|/
+* 6fa4455 scrum: rotate backlog

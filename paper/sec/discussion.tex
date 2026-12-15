@@ -1,0 +1,119 @@
+\section{Three Designs That Do Not Work}
+\label{sec:failures}
+
+The machine in \S\ref{sec:machine} is not the first one we tried. It is
+shaped almost entirely by the failures of simpler designs, which we record
+here because each is a true and mildly alarming fact about git. All three are
+reproduced by \code{failures.sh} in the artifact.
+
+\paragraph{Destructive developers.} In our first design Alice moved the first
+line of the file to the end and Bob deleted lines 2 and~3. Their changes
+touch, so they conflict (M2), and the conflict contains the first three
+symbols. This works on the backlog \code{abcdef}. On \code{aaaaaa} it does
+not: moving the first \code{a} to the end leaves the file unchanged, Alice
+has nothing to commit, git fast-forwards to Bob, and two symbols vanish
+without a conflict or a complaint. The general problem is that a diff does
+not record \emph{which} of several identical lines was removed, and git is
+free to slide the removal to wherever it likes~\cite{myers}. Unary inputs
+consist of nothing but identical lines. The lesson, which we believe
+generalises: developers may be relied on to add lines, provided the lines
+contain their own names, but never to remove any.
+
+\paragraph{Single spacing.} Without separator lines the backlog is half as
+long. Rerere then recognises each conflict correctly and fails to resolve it,
+whenever the line below the conflict differs from the one it saw in training
+(R3, M2). Taught on \code{aa|xpqr}, it replays on \code{aa|xzzz} and refuses
+on \code{aa|ypqr}. The separator gives every conflict the same downstairs
+neighbour.
+
+\paragraph{The in-place queue.} A tag system appends to the end of its word,
+so the natural design has a second conflict at the bottom of the file, where
+the resolution can write the production directly, and no Scrum Master. The
+replay fails here even with double spacing. Taught on \code{aba}, rerere
+replays on \code{cba} and refuses on \code{abaa}: to transplant a resolution
+it diffs the old conflicted file against the new one, the diff slides the
+difference between two backlogs downward through any repeated lines, and it
+comes to rest against the conflict. A conflict is only safe at the top of the
+file, where nothing can slide into it. Hence all reads and writes happen at
+the top, and somebody has to carry the output to the back. That somebody
+needs no qualifications.
+
+\section{Related Work}
+
+\paragraph{Accidental Turing-completeness.} The sprint machine joins
+\emph{Magic: The Gathering}~\cite{mtg}, PowerPoint
+animations~\cite{powerpoint}, the x86 \code{mov}
+instruction~\cite{mov} and the x86 page-fault handler~\cite{pagefault} in the
+class of systems not designed to compute. Like PowerPoint, it needs an
+external agent to keep pressing the button. Unlike PowerPoint, its agents are
+already employed to do so. The closest in spirit is the page-fault machine,
+which also computes exclusively by failing.
+
+\paragraph{Git.} Git has been Turing-complete for as long as it has had
+hooks, which run arbitrary programs. We consider this uninteresting and use
+none. Khanna et al.\ give a formal account of three-way merge and show that it
+is less well behaved than its users assume~\cite{diff3}; we rely on it.
+
+\paragraph{Conflict-free data types.} CRDTs~\cite{crdt} guarantee that
+replicas converge without conflicts. Our results suggest that this throws
+away the computationally useful part. We propose the complementary notion of
+a \emph{conflict-full} replicated data type, in which every merge is
+guaranteed to conflict, and observe that many organisations have deployed one
+independently.
+
+\section{Threats to Validity}
+
+\paragraph{``The computation is really in \code{head} and \code{tail}.''}
+The three staff scripts cut and paste at fixed line numbers. They would do
+exactly the same to any file, including this paper. A machine built from
+them alone could not tell an \code{a} from a \code{b}.
+
+\paragraph{``The computation is really in the Tech Lead.''} During training,
+yes: that is what programming is. During the evaluation the Tech Lead was
+not installed.
+
+\paragraph{``The Scrum Master is doing real work.''} We are aware of no
+evidence for this.
+
+\paragraph{Speed.} \CPS{} conflicts per second is low by the standards of
+silicon, though it compares well with human teams. The cost is dominated by
+process creation, since each sprint invokes git eight times.
+
+\paragraph{Portability.} The construction depends on the three-line rule and
+on rerere's exact behaviour, neither of which git documents as a programming
+interface. A future release that fixes the comment by changing the code would
+be a breaking change to our instruction set.
+
+\section{Conclusion}
+
+We have shown that merge conflicts, properly organised, are a universal
+model of computation, and that organising them requires no skill. The
+construction uses only behaviour that ships with git, was programmed by
+resolving twelve conflicts, and has so far never produced a clean merge. We
+hope it encourages the reader to regard their next conflict not as an
+obstacle to the work, but as the work.
+
+On whether this is good news, the authors did not reach a resolution.
+
+\begin{flushleft}
+\mkL{HEAD}\\
+Merge conflicts are a feature.\\
+\mkM\\
+Merge conflicts are a bug.\\
+\mkR{bob}
+\end{flushleft}
+
+\paragraph{Future work.} Octopus merges admit more than two developers per
+conflict and suggest a route to multi-core. We have not investigated
+\code{git rebase}, which is believed to be at least as powerful and which
+nobody fully understands.
+
+\paragraph{Artifact.} The machine (\code{sprint.sh}), the Tech Lead, the
+trained program, the reference implementation, the failed designs and the
+scripts that produced every number in this paper are at
+\url{https://github.com/L0stInFades/gitc}. They are released under the WTFPL,
+the only licence whose terms Alice and Bob both accepted without a conflict.
+The paper itself was not developed collaboratively, to avoid conflicts.
+
+\paragraph{Acknowledgements.} We thank the Scrum Master, who moved this
+section to the bottom.

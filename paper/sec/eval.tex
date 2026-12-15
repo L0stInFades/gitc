@@ -1,0 +1,97 @@
+\section{Evaluation}
+\label{sec:eval}
+
+\paragraph{Setup.} All experiments used git~\GitVersion{} on a
+\Machine{}. Each run starts from a fresh repository containing the backlog
+$\code{a}^n$ and a copy of the \ProgBytes-byte program trained on $n=3$. The
+Tech Lead is not present. The machine runs until it halts.
+
+\paragraph{Correctness.} We ran every $n$ from 1 to \MaxN{}
+(Table~\ref{tab:eval}). Every run halted with the backlog reduced to the
+single symbol \code{a}. We also extracted the backlog from each of the
+\TotalSprints{} Scrum Master commits and compared it with an independent
+\RefLines-line Python implementation of the abstract machine; all
+\TotalSprints{} intermediate states agree. The Collatz conjecture therefore
+holds for $n\le\MaxN$, a result that was previously known.
+
+The construction rests on the claim that rerere does not care what the rest
+of the file looks like. To test this directly we ran \StressTrials{} single
+unattended sprints, each on a taught pair followed by a random backlog:
+uniform ones, periodic ones, and arrangements the Collatz system can never
+produce. All \StressTrials{} came out right.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$n$ & tag steps & conflicts & commits & seconds & \code{.git} (kB) \\
+\midrule
+\input{gen/eval}
+\end{tabular}
+\caption{Unattended runs of the Collatz program. \emph{Conflicts} is one more
+than the number of sprints: the last conflict is the one nobody can resolve,
+which is how the machine reports that it has finished. No run contained a
+clean merge.}
+\label{tab:eval}
+\end{table}
+
+\begin{figure}[t]
+\VerbatimInput[commandchars=none,fontsize=\footnotesize]{gen/gitlog.txt}
+\caption{The end of the run for $n=2$, as shown by \code{git log -{}-graph}.
+Each sprint is one diamond. The history is the execution trace, and is the
+only debugger the machine has or needs.}
+\label{fig:log}
+\end{figure}
+
+\paragraph{Conflicts.} The runs performed \TotalSprints{} merges, of which
+\TotalSprints{} conflicted. Every program also ends in one further conflict,
+which rerere cannot resolve and which nobody on staff can either. This is the
+halt instruction. We note that it is also how most teams finish.
+
+\paragraph{Performance.} Throughput was steady at \CPS{} conflicts per second
+(\TotalSeconds{}~s for \TotalConflicts{} conflicts). The Python reference
+performs the same \TotalSprints{} sprints in \PyMillis{}~ms, so merge
+conflicts are currently about \Slowdown{} times slower than not having them.
+This matches the experience of practitioners. An obvious optimisation is for
+Alice and Bob to stop fencing the backlog and apply $g$ themselves. We
+rejected it because it would require them to read the file.
+
+Each sprint costs four commits: two claims, a merge, and a rotation. Storage
+is correspondingly generous, about \BytesPerSprint{} bytes of \code{.git} per
+sprint before packing, in exchange for which the machine has perfect
+reversible debugging: any past state can be inspected with
+\code{git~show}, and execution can be resumed from it with
+\code{git~reset}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\columnwidth, height=4.3cm,
+  xlabel={sprint}, ylabel={records in \code{backlog}},
+  xmin=0, xmax=\TraceLen, ymin=0, ymax=30,
+  ytick={0,10,20,30},
+  axis lines=left, axis line style={draw=rule},
+  tick style={draw=rule}, tick label style={font=\footnotesize,text=dim},
+  label style={font=\footnotesize,text=dim},
+  ymajorgrids, grid style={draw=rule,line width=0.2pt},
+  clip=false]
+\addplot[draw={rgb,255:red,37;green,125;blue,224}, line width=0.9pt]
+  table[x index=0,y index=1]{gen/trace7.dat};
+\node[font=\footnotesize,anchor=south,text=black,yshift=1.5pt] at (axis cs:\TracePeakX,\TracePeakY)
+  {peak: \TracePeakY\ records};
+\end{axis}
+\end{tikzpicture}
+\caption{Length of the backlog after each sprint for $n=7$, read back from
+the commit history of the run. Each descent is a halving; each climb is a
+$(3n+1)/2$.}
+\label{fig:trace}
+\end{figure}
+
+\paragraph{Scalability.} Figure~\ref{fig:trace} shows the run for $n=7$. The
+well-known input $n=27$ needs \BigSprints{} sprints. At the measured rate
+that is \BigHours{} hours of uninterrupted conflict and about \BigCommits{}
+commits. We did not run it to completion, on the grounds that this exceeds
+the longest period for which any team has been observed to merge without a
+human noticing.
+\BigNote
